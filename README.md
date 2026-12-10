@@ -38,6 +38,8 @@ Independent study is a crucial element of university study and helps solidify an
 &nbsp;
 Please refer to Minerva for the full brief including marking criteria...
 
+&nbsp;
+
 # Exercise Guide
 
 &nbsp;
