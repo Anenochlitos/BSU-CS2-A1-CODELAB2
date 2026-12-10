@@ -1,7 +1,212 @@
-from tkinter import *
+"""A ten-question arithmetic quiz built with Tkinter."""
+import random
+import tkinter as tk
 
-root = Tk()
-root.title("Maths Quiz")
-root.geometry("400x300")
 
-#Somethings wrong with my repo
+DIFFICULTIES = {
+    "Easy": (0, 9, "1 digit"),
+    "Moderate": (10, 99, "2 digits"),
+    "Advanced": (1000, 9999, "4 digits"),
+}
+QUESTION_COUNT = 10
+FIRST_TRY_POINTS = 10
+SECOND_TRY_POINTS = 5
+MAX_SCORE = QUESTION_COUNT * FIRST_TRY_POINTS
+
+BACKGROUND = "#101012"
+SURFACE = "#232125"
+TEXT = "#f0eae5"
+MUTED = "#bfb5b7"
+ACCENT = "#68272c"
+FOCUS = "#d9918e"
+
+
+# The six required function and method names follow the exercise brief.
+def randomInt(difficulty):
+    minimum, maximum, _ = DIFFICULTIES[difficulty]
+    return random.randint(minimum, maximum)
+
+
+def decideOperation():
+    return random.choice(("+", "-"))
+
+
+def rank_for_score(score):
+    for minimum, rank in ((91, "A+"), (80, "A"), (70, "B"), (60, "C"), (50, "D")):
+        if score >= minimum:
+            return rank
+    return "F"
+
+
+class MathsQuiz:
+    def __init__(self, root):
+        root.title("Maths Quiz")
+        root.geometry("520x385")
+        root.minsize(520, 385)
+        root.configure(bg=BACKGROUND)
+
+        tk.Frame(root, bg=ACCENT, height=3).pack(fill="x")
+        tk.Label(
+            root, text="Maths Quiz", bg=BACKGROUND, fg=TEXT,
+            font=("Georgia", 25, "bold"),
+        ).pack(pady=(22, 16))
+
+        self.panel = tk.Frame(root, bg=BACKGROUND)
+        self.panel.pack(fill="both", expand=True, padx=28)
+        self.progress = tk.StringVar(root)
+        self.expression = tk.StringVar(root)
+        self.feedback = tk.StringVar(root)
+        self.displayMenu()
+
+    def clear_panel(self):
+        for widget in self.panel.winfo_children():
+            widget.destroy()
+
+    def make_button(self, parent, text, command, *, primary=False):
+        return tk.Button(
+            parent, text=text, command=command, font=("Segoe UI", 11),
+            bg=ACCENT if primary else SURFACE, fg=TEXT,
+            activebackground="#875057" if primary else "#373238",
+            activeforeground=TEXT, relief="flat", bd=0, padx=15, pady=6,
+            highlightthickness=1, highlightbackground="#443b42", highlightcolor=FOCUS,
+        )
+
+    def displayMenu(self):
+        self.clear_panel()
+        tk.Label(
+            self.panel, text="Choose a difficulty", bg=BACKGROUND, fg=MUTED,
+            font=("Segoe UI", 12),
+        ).pack(pady=(0, 14))
+
+        for difficulty, (_, _, digits) in DIFFICULTIES.items():
+            button = self.make_button(
+                self.panel, f"{difficulty}  ·  {digits}",
+                lambda level=difficulty: self.start_quiz(level),
+            )
+            button.configure(width=21)
+            button.pack(pady=4)
+
+    def start_quiz(self, difficulty):
+        self.clear_panel()
+        self.difficulty = difficulty
+        self.question_number = 1
+        self.score = 0
+        self.feedback.set("")
+
+        tk.Label(
+            self.panel, textvariable=self.progress, bg=BACKGROUND, fg=MUTED,
+            font=("Segoe UI", 11),
+        ).pack()
+
+        tk.Label(
+            self.panel, textvariable=self.expression, bg=BACKGROUND, fg=TEXT,
+            font=("Georgia", 26, "bold"),
+        ).pack(pady=(15, 12))
+
+        answer_row = tk.Frame(self.panel, bg=BACKGROUND)
+        answer_row.pack()
+        tk.Label(
+            answer_row, text="Answer", bg=BACKGROUND, fg=TEXT,
+            font=("Segoe UI", 11),
+        ).pack(side="left", padx=(0, 10))
+        self.answer_entry = tk.Entry(
+            answer_row, width=12, justify="center", font=("Segoe UI", 14),
+            bg=SURFACE, fg=TEXT, insertbackground=TEXT, relief="flat", bd=5,
+            highlightthickness=1, highlightbackground="#443b42", highlightcolor=FOCUS,
+            selectbackground=ACCENT, selectforeground=TEXT,
+        )
+        self.answer_entry.pack(side="left")
+        self.answer_entry.bind("<Return>", self.submit_answer)
+        self.make_button(
+            answer_row, "Submit", self.submit_answer, primary=True,
+        ).pack(side="left", padx=(10, 0))
+
+        tk.Label(
+            self.panel, textvariable=self.feedback, bg=BACKGROUND, fg=FOCUS,
+            font=("Segoe UI", 11), wraplength=420,
+        ).pack(pady=(14, 0))
+        self.displayProblem()
+
+    def displayProblem(self):
+        """Present a new problem and make the answer entry ready for input."""
+        left = randomInt(self.difficulty)
+        right = randomInt(self.difficulty)
+        operation = decideOperation()
+        self.correct_answer = left + right if operation == "+" else left - right
+        self.attempt = 1
+        self.progress.set(
+            f"{self.difficulty}  ·  Question {self.question_number} of {QUESTION_COUNT}"
+            f"  ·  Score {self.score}/{MAX_SCORE}"
+        )
+        self.expression.set(f"{left} {operation} {right} =")
+        self.answer_entry.delete(0, tk.END)
+        self.answer_entry.focus_set()
+
+    def isCorrect(self, answer):
+        if answer == self.correct_answer:
+            self.feedback.set("Correct.")
+            return True
+
+        if self.attempt == 1:
+            self.feedback.set("Incorrect. Try once more.")
+        else:
+            self.feedback.set(f"The correct answer was {self.correct_answer}.")
+        return False
+
+    def submit_answer(self, event=None):
+        try:
+            answer = int(self.answer_entry.get())
+        except ValueError:
+            self.feedback.set("Enter a whole number, such as 8 or -8.")
+            self.answer_entry.focus_set()
+            return
+
+        if self.isCorrect(answer):
+            points = FIRST_TRY_POINTS if self.attempt == 1 else SECOND_TRY_POINTS
+            self.score += points
+        elif self.attempt == 1:
+            self.attempt = 2
+            self.answer_entry.delete(0, tk.END)
+            self.answer_entry.focus_set()
+            return
+
+        if self.question_number == QUESTION_COUNT:
+            self.displayResults()
+        else:
+            self.question_number += 1
+            self.displayProblem()
+
+    def displayResults(self):
+        self.clear_panel()
+        rank = rank_for_score(self.score)
+        tk.Label(
+            self.panel, text=f"{self.score} / {MAX_SCORE}", bg=BACKGROUND, fg=TEXT,
+            font=("Georgia", 36, "bold"),
+        ).pack(pady=(0, 5))
+        tk.Label(
+            self.panel, text=f"Rank {rank}", bg=BACKGROUND, fg=FOCUS,
+            font=("Segoe UI", 14, "bold"),
+        ).pack()
+        tk.Label(
+            self.panel, textvariable=self.feedback, bg=BACKGROUND, fg=MUTED,
+            font=("Segoe UI", 11), wraplength=420,
+        ).pack(pady=(8, 17))
+
+        buttons = tk.Frame(self.panel, bg=BACKGROUND)
+        buttons.pack()
+        replay = self.make_button(buttons, "Play Again", self.displayMenu, primary=True)
+        replay.pack(side="left", padx=5)
+        self.make_button(buttons, "Quit", self.panel.winfo_toplevel().destroy).pack(
+            side="left", padx=5,
+        )
+        replay.focus_set()
+
+
+def main():
+    root = tk.Tk()
+    MathsQuiz(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
