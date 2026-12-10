@@ -1,20 +1,20 @@
 """A ten-question arithmetic quiz built with Tkinter."""
-import random
-import tkinter as tk
+import random #loads pythons random module
+import tkinter as tk #Load tkinter
 
 
-DIFFICULTIES = {
+DIFFICULTIES = { #Dictionary for each level
     "Easy": (0, 9, "1 digit"),
     "Moderate": (10, 99, "2 digits"),
     "Advanced": (1000, 9999, "4 digits"),
-}
-QUESTION_COUNT = 10
-FIRST_TRY_POINTS = 10
-SECOND_TRY_POINTS = 5
-MAX_SCORE = QUESTION_COUNT * FIRST_TRY_POINTS
+} 
+QUESTION_COUNT = 10 #So I can call to make 1 round 10 questions
+FIRST_TRY_POINTS = 10 #U get 10 pts if u get it first try
+SECOND_TRY_POINTS = 5 #U get 5 when u get it right second time
+MAX_SCORE = QUESTION_COUNT * FIRST_TRY_POINTS #Max amount of points meaning 10*10 if u get all first try
 
-BACKGROUND = "#101012"
-SURFACE = "#232125"
+BACKGROUND = "#101012" #My color scheme I wanted to go for a berserk type of color scheme
+SURFACE = "#232125" 
 TEXT = "#f0eae5"
 MUTED = "#bfb5b7"
 ACCENT = "#68272c"
@@ -22,43 +22,43 @@ FOCUS = "#d9918e"
 
 
 # The six required function and method names follow the exercise brief.
-def randomInt(difficulty):
+def randomInt(difficulty): #Sets the min and max value of each difficulty as the 1st and 2nd valu
     minimum, maximum, _ = DIFFICULTIES[difficulty]
-    return random.randint(minimum, maximum)
+    return random.randint(minimum, maximum) #Pick a whole number between the min and max number and return the number to the caller
 
 
-def decideOperation():
+
+def decideOperation(): #Picks between + or -
     return random.choice(("+", "-"))
 
 
-def rank_for_score(score):
+def rank_for_score(score): #Added a scoring system convertion to letter rank
     for minimum, rank in ((91, "A+"), (80, "A"), (70, "B"), (60, "C"), (50, "D")):
         if score >= minimum:
             return rank
     return "F"
 
-
-class MathsQuiz:
+class MathsQuiz: #Create blueprint for when mathsquiz object is created
     def __init__(self, root):
         root.title("Maths Quiz")
         root.geometry("520x385")
-        root.minsize(520, 385)
+        root.minsize(520, 385) #Smallest size user can resize window
         root.configure(bg=BACKGROUND)
 
-        tk.Frame(root, bg=ACCENT, height=3).pack(fill="x")
+        tk.Frame(root, bg=ACCENT, height=3).pack(fill="x")  #Adds a frame at the top of the window
         tk.Label(
             root, text="Maths Quiz", bg=BACKGROUND, fg=TEXT,
             font=("Georgia", 25, "bold"),
         ).pack(pady=(22, 16))
 
-        self.panel = tk.Frame(root, bg=BACKGROUND)
-        self.panel.pack(fill="both", expand=True, padx=28)
-        self.progress = tk.StringVar(root)
+        self.panel = tk.Frame(root, bg=BACKGROUND) #Create a frame for the screen to change and keep title
+        self.panel.pack(fill="both", expand=True, padx=28) #Let quiz panel fill window and grow when resized
+        self.progress = tk.StringVar(root) #Keep progress, question and feedback labels in sync with the quiz
         self.expression = tk.StringVar(root)
         self.feedback = tk.StringVar(root)
         self.displayMenu()
 
-    def clear_panel(self):
+    def clear_panel(self): #Remove control of previous screen before showing new screen
         for widget in self.panel.winfo_children():
             widget.destroy()
 
@@ -81,7 +81,7 @@ class MathsQuiz:
         for difficulty, (_, _, digits) in DIFFICULTIES.items():
             button = self.make_button(
                 self.panel, f"{difficulty}  ·  {digits}",
-                lambda level=difficulty: self.start_quiz(level),
+                lambda level=difficulty: self.start_quiz(level), #Remembers the button difficulty
             )
             button.configure(width=21)
             button.pack(pady=4)
@@ -89,7 +89,7 @@ class MathsQuiz:
     def start_quiz(self, difficulty):
         self.clear_panel()
         self.difficulty = difficulty
-        self.question_number = 1
+        self.question_number = 1 #Reset question number, score and feedback for new round
         self.score = 0
         self.feedback.set("")
 
@@ -116,7 +116,7 @@ class MathsQuiz:
             selectbackground=ACCENT, selectforeground=TEXT,
         )
         self.answer_entry.pack(side="left")
-        self.answer_entry.bind("<Return>", self.submit_answer)
+        self.answer_entry.bind("<Return>", self.submit_answer) #Return and enter checks answer
         self.make_button(
             answer_row, "Submit", self.submit_answer, primary=True,
         ).pack(side="left", padx=(10, 0))
@@ -129,11 +129,11 @@ class MathsQuiz:
 
     def displayProblem(self):
         """Present a new problem and make the answer entry ready for input."""
-        left = randomInt(self.difficulty)
+        left = randomInt(self.difficulty) #Pick 2 numbers for chosen difficulty and calculate answer
         right = randomInt(self.difficulty)
         operation = decideOperation()
         self.correct_answer = left + right if operation == "+" else left - right
-        self.attempt = 1
+        self.attempt = 1 #Give USER a fresh first attempt for every new question
         self.progress.set(
             f"{self.difficulty}  ·  Question {self.question_number} of {QUESTION_COUNT}"
             f"  ·  Score {self.score}/{MAX_SCORE}"
@@ -147,30 +147,30 @@ class MathsQuiz:
             self.feedback.set("Correct.")
             return True
 
-        if self.attempt == 1:
+        if self.attempt == 1: #Offer retry after 1 wrong answer and reveal answer after the 2nd
             self.feedback.set("Incorrect. Try once more.")
         else:
             self.feedback.set(f"The correct answer was {self.correct_answer}.")
         return False
 
     def submit_answer(self, event=None):
-        try:
+        try: #Convert input to whole number and let user try again if invalid
             answer = int(self.answer_entry.get())
         except ValueError:
             self.feedback.set("Enter a whole number, such as 8 or -8.")
             self.answer_entry.focus_set()
             return
 
-        if self.isCorrect(answer):
+        if self.isCorrect(answer): #Award 10 points 1st try and 5 for 2nd try
             points = FIRST_TRY_POINTS if self.attempt == 1 else SECOND_TRY_POINTS
             self.score += points
         elif self.attempt == 1:
-            self.attempt = 2
+            self.attempt = 2 #Keep same question on screen after 1st wrong answer
             self.answer_entry.delete(0, tk.END)
             self.answer_entry.focus_set()
             return
 
-        if self.question_number == QUESTION_COUNT:
+        if self.question_number == QUESTION_COUNT: #Show result after last question or move to the next
             self.displayResults()
         else:
             self.question_number += 1
@@ -205,8 +205,8 @@ class MathsQuiz:
 def main():
     root = tk.Tk()
     MathsQuiz(root)
-    root.mainloop()
+    root.mainloop() #Keep window open
 
 
 if __name__ == "__main__":
-    main()
+    main() #Start quiz when file is run directly
