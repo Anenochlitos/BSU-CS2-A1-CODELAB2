@@ -1,48 +1,4 @@
-# Exercises
-The programming skills portfolio requires you to develop solutions to a series of coding exercises. These exercises will test your knowledge of the programming techniques introduced through the course of the module and are designed to give you freedom with the techniques you use to solve the challenges. When solving the exercises you should aim to select the techniques that are most appropriate for the task and allow you to demonstrate the breath of knowledge acquired through the module.
-
-&nbsp;
-&nbsp;
-
-When completing the exercises you should create a new project for each one and save these to this folder. Each exercise should be appropriately named (e.g. 01-MathsQuiz) so they are easy to find. 
-&nbsp;
-&nbsp;
-You should commit changes in your repository often and use descriptive messages for these commits and ensure you are regularly pushing your code back to GitHub.
-
-&nbsp;
-&nbsp;
-
-In addition to completing the exercises listed below you should complete the following online courses. Completion of these courses is worth 20% of the assessment marks. 
-&nbsp;
-- SoloLearn - Intermediate Python https://www.sololearn.com/en/learn/courses/python-intermediate
-- Python Intermediate Course - Available on Ultra
-&nbsp;
-
-## Marking
-This assessment is marked on the following criteria:
-### Technical Implementation (70%)
-Evaluates the validity of your solutions based on the following factors:
-- Solution successfully compiles
-- Adherence to the task requirements
-- Correct usage of programming techniques
-- Efficiency of the code
-- Implementation of advanced requirements (where relevant)
-- Correct use of coding conventions (e.g. formatting, indentation, commenting)
-### Repository Presentation (10%)
-Have you saved your exercises to the correct location and made appropriate use of commits (e.g. per task with descriptive messages)
-### Extended Learning (20%)
-Independent study is a crucial element of university study and helps solidify and extend learning. Additional marks are available for the completion of the following online courses 
-- SoloLearn - Intermediate Python https://www.sololearn.com/en/learn/courses/python-intermediate
-- Python Intermediate Course - Available on Ultra
-
-&nbsp;
-Please refer to Minerva for the full brief including marking criteria...
-
-# Exercise Guide
-
-&nbsp;
-
-## Exercise 1 - Maths Quiz
+# Exercise 1 - Maths Quiz
 
 Develop a GUI using Tkinter that presents the user with quiz of arithmetic problems. Each "play" of the quiz should be 10 questions. The user should initially be presented with a short menu of options to select a difficulty level. It could look something like this:
 
@@ -80,7 +36,7 @@ Once the user has finished the quiz, prompt them to see if they'd like to play i
 - Use Buttons for submitting answers, selecting difficulty, and replaying.
 - Use Label/messagebox to display results or feedback messages.
 
-## Exercise 2 - Alexa tell me a Joke
+# Exercise 2 - Alexa tell me a Joke
 
 The randomJokes.txt file in the resources folder contains a dataset of random jokes. Each joke is on a new line and consists of a setup and punchline separated by a question mark. For example:
 
@@ -96,7 +52,7 @@ Develop a Tkinter GUI application that acts like a joke-telling assistant. The p
 - Additionally , provide a "Quit" button to close the application.
 
 &nbsp;
-## Exercise 3 - Student Manager
+# Exercise 3 - Student Manager
 
 A list of student marks are held in the studentMarks.txt file available in the resources folder. These need to be loaded into a program to analyse the data. The first line is a single integer that gives the number of students in the class. Each subsequent line of the file comprises a student code (between 1000 and 9999), three course marks (each out of 20) and an examination mark (out of 100).
 
