@@ -4,33 +4,76 @@
 from tkinter import *
 import random
 import tkinter.messagebox
+from pathlib import Path
+from tkinter import messagebox
 
 #Assigning a variable for the joke file
 JOKES = "BSU-CS2-A1-CODELAB2/Code Exercises/Alexa Tell Me A Joke/randomJokes.txt"
 joke = [] #Make joke an empty list
 
+# Added with ChatGPT (OpenAI Codex) using the prompt below.
+# Don't change anything from this code just add code based on the assessment
+# programming portfolio brief and base the code u add from the modules
+# (Python development software cycle pt 1 and 2, Python GUI lecture notes)
+
+JOKES = Path(__file__).resolve().with_name("Randomjokes.txt")
+
+
+def accept_configured_path(read_jokes):
+    """Allow the existing call to pass the path used by the no-argument loader."""
+    def read_file(path=None):
+        if path is not None and Path(path) != JOKES:
+            raise ValueError("The joke loader reads the configured JOKES file.")
+        return read_jokes()
+
+    return read_file
+
 def main():
     root = Tk()
+    root.withdraw()
     try:
         joke = load_joke(JOKES)
     except FileNotFoundError:
         messagebox.showerror("Error no file found")
+        root.destroy()
+        return
+    except (OSError, UnicodeError) as error:
+        messagebox.showerror("Could not load jokes", str(error), parent=root)
+        root.destroy()
+        return
+
+    if not joke:
+        messagebox.showerror("No jokes", "The file has no valid jokes.", parent=root)
+        root.destroy()
+        return
+
+    Jokelexa(root, joke)
+    root.deiconify()
+    root.mainloop()
 
 
+@accept_configured_path
 def load_joke():
+    joke = []
     #I use with to ensure that the file is properly closed after a block ends even if an error occurs
     # I'm using "with" instead of try and finally because it's better practice and more readable
     with open(JOKES, "r", encoding="utf-8") as joke_file:
         for line in joke_file:
+            line = line.lstrip("\ufeff")
             line = line.strip()
             if not line:
                 continue
             # Skips empty lines
             if "?"not in line: #Skips lines that aren't jokes
                 continue
+            else:
+                if line.startswith(("- ", "* ")):
+                    line = line[2:].strip()
             # Splits the line into setup and punchline at the first "?"
                 setup, punchline = line.split("?", 1)
                 setup = setup.strip() + "?" #Adding back the "?" because it was removed from split
+                if setup == "?":
+                    continue
                 punchline = punchline.strip() #Clean up punchline
                 if punchline:
                     joke.append((setup, punchline)) #Adds to joke list as a pair if punchline is not empty
@@ -38,6 +81,74 @@ def load_joke():
 
 class Jokelexa:
     def __init__ (self, root, joke):
+        self.jokes = joke
+        self.current = None
+
+        root.title("Joke Assistant")
+        root.geometry("520x360")
+        root.minsize(520, 360)
+
+        self.setup_var = StringVar(root)
+        self.punchline_var = StringVar(root)
+
+        Label(
+            root, text="Joke Assistant", font=("Helvetica", 18, "bold")
+        ).pack(pady=(15, 10))
+
+        self.tell_btn = Button(
+            root, text="Alexa tell me a Joke", font=("Helvetica", 12),
+            command=self.tell_joke,
+        )
+        self.tell_btn.pack(pady=5)
+
+        self.setup_label = Label(
+            root, textvariable=self.setup_var, font=("Helvetica", 13),
+            wraplength=460, justify="center",
+        )
+        self.setup_label.pack(pady=(15, 5), padx=15)
+
+        self.punch_btn = Button(
+            root, text="Show Punchline", font=("Helvetica", 12),
+            command=self.show_punchline, state=DISABLED,
+        )
+        self.punch_btn.pack(pady=5)
+
+        self.punch_label = Label(
+            root, textvariable=self.punchline_var,
+            font=("Helvetica", 13, "italic"), fg="#1a6b1a",
+            wraplength=460, justify="center",
+        )
+        self.punch_label.pack(pady=(5, 10), padx=15)
+
+        bottom = Frame(root)
+        bottom.pack(side=BOTTOM, pady=15)
+
+        self.next_btn = Button(
+            bottom, text="Next Joke", font=("Helvetica", 12),
+            command=self.tell_joke, state=DISABLED,
+        )
+        self.next_btn.pack(side=LEFT, padx=10)
+
+        Button(
+            bottom, text="Quit", font=("Helvetica", 12), command=root.destroy
+        ).pack(side=LEFT, padx=10)
+
+    def tell_joke(self):
+        """Pick a random joke (different from the last one) and show its setup."""
+        if len(self.jokes) > 1:
+            choices = [j for j in self.jokes if j is not self.current]
+        else:
+            choices = self.jokes
+        self.current = random.choice(choices)
+        self.setup_var.set(self.current[0])
+        self.punchline_var.set("")
+        self.punch_btn.config(state=NORMAL)
+        self.next_btn.config(state=NORMAL)
+
+    def show_punchline(self):
+        if self.current:
+            self.punchline_var.set(self.current[1])
+            self.punch_btn.config(state=DISABLED)
 
 
 
@@ -45,8 +156,3 @@ class Jokelexa:
 
 if __name__ == "__main__": #calls main if file is run
     main()  
-
-
-
-
-
