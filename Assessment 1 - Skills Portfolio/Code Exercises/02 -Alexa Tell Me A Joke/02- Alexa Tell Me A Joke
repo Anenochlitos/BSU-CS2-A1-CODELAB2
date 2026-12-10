@@ -11,7 +11,7 @@ from tkinter import messagebox
 JOKES = "BSU-CS2-A1-CODELAB2/Code Exercises/Alexa Tell Me A Joke/randomJokes.txt"
 joke = [] #Make joke an empty list
 
-JOKES = Path(__file__).resolve().with_name("Randomjokes.txt")
+JOKES = Path(__file__).resolve().with_name("Randomjokes.txt") #Find jokes file in same folder as this script
 
 
 def accept_configured_path(read_jokes):
@@ -25,7 +25,7 @@ def accept_configured_path(read_jokes):
 
 def main():
     root = Tk()
-    root.withdraw()
+    root.withdraw() #Keep window hidden while jokes load
     try:
         joke = load_joke(JOKES)
     except FileNotFoundError:
@@ -37,7 +37,7 @@ def main():
         root.destroy()
         return
 
-    if not joke:
+    if not joke: #Stop the app if file has no usable jokes
         messagebox.showerror("No jokes", "The file has no valid jokes.", parent=root)
         root.destroy()
         return
@@ -47,7 +47,7 @@ def main():
     root.mainloop()
 
 
-@accept_configured_path
+@accept_configured_path #Let main pass in the file path even though loader takes no arguments
 def load_joke():
     joke = []
     #I use with to ensure that the file is properly closed after a block ends even if an error occurs
@@ -62,12 +62,12 @@ def load_joke():
             if "?"not in line: #Skips lines that aren't jokes
                 continue
             else:
-                if line.startswith(("- ", "* ")):
+                if line.startswith(("- ", "* ")): #Remove bullet markers from start of joke
                     line = line[2:].strip()
             # Splits the line into setup and punchline at the first "?"
                 setup, punchline = line.split("?", 1)
                 setup = setup.strip() + "?" #Adding back the "?" because it was removed from split
-                if setup == "?":
+                if setup == "?": # Skip the joke if no question mark
                     continue
                 punchline = punchline.strip() #Clean up punchline
                 if punchline:
@@ -77,13 +77,13 @@ def load_joke():
 class Jokelexa:
     def __init__ (self, root, joke):
         self.jokes = joke
-        self.current = None
+        self.current = None #Keep track of current joke once user picks one
 
         root.title("Joke Assistant")
         root.geometry("520x360")
         root.minsize(520, 360)
 
-        self.setup_var = StringVar(root)
+        self.setup_var = StringVar(root) #Changing these variables updates setup and punchline lables
         self.punchline_var = StringVar(root)
 
         Label(
@@ -102,7 +102,7 @@ class Jokelexa:
         )
         self.setup_label.pack(pady=(15, 5), padx=15)
 
-        self.punch_btn = Button(
+        self.punch_btn = Button( #Keep Show Punchline disabled until a joke is selected
             root, text="Show Punchline", font=("Helvetica", 12),
             command=self.show_punchline, state=DISABLED,
         )
@@ -131,9 +131,7 @@ class Jokelexa:
 
         self.apply_dark_theme(root, bottom)
 
-    # Theme added with ChatGPT (OpenAI Codex).
-    # Prompt: Add a simple design to this, make it black and minimalistic like a berserk themed
-    def apply_dark_theme(self, root, bottom):
+    def apply_dark_theme(self, root, bottom): #Apply berserk theme
         background = "#101012"
         text = "#f0eae5"
         highlight = "#d9918e"
@@ -179,19 +177,19 @@ class Jokelexa:
 
     def tell_joke(self):
         """Pick a random joke (different from the last one) and show its setup."""
-        if len(self.jokes) > 1:
+        if len(self.jokes) > 1: # If more than 1 joke, leave out last one so it can't repeat immediately
             choices = [j for j in self.jokes if j is not self.current]
         else:
             choices = self.jokes
         self.current = random.choice(choices)
-        self.setup_var.set(self.current[0])
+        self.setup_var.set(self.current[0]) #Show new setup, clear old puncline and enable buttons
         self.punchline_var.set("")
         self.punch_btn.config(state=NORMAL)
         self.next_btn.config(state=NORMAL)
 
     def show_punchline(self):
         if self.current:
-            self.punchline_var.set(self.current[1])
+            self.punchline_var.set(self.current[1]) #Reveal punchline and disable its button until next joke
             self.punch_btn.config(state=DISABLED)
 
 
