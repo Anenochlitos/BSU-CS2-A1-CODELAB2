@@ -8,7 +8,7 @@ from tempfile import NamedTemporaryFile
 from tkinter import messagebox, ttk
 
 
-MARKS_FILE = Path(__file__).resolve().with_name("StudentMarks.txt")
+MARKS_FILE = Path(__file__).resolve().with_name("StudentMarks.txt") #Find studentmarks.txt in same folder as this script
 MAX_COURSEWORK = 20
 MAX_EXAM = 100
 MAX_TOTAL = 3 * MAX_COURSEWORK + MAX_EXAM
@@ -38,12 +38,12 @@ class Student:
 
     @property
     def percentage(self):
-        return self.total / MAX_TOTAL * 100
+        return self.total / MAX_TOTAL * 100 #Convert combined coursework and exam marks to percentage
 
     @property
     def grade(self):
         percentage = self.percentage
-        for minimum, grade in ((70, "A"), (60, "B"), (50, "C"), (40, "D")):
+        for minimum, grade in ((70, "A"), (60, "B"), (50, "C"), (40, "D")): #Check highest grade first and return first grade student qualification
             if percentage >= minimum:
                 return grade
         return "F"
@@ -60,7 +60,7 @@ def checked_integer(text, label, minimum, maximum):
     return number
 
 
-def parse_student(fields):
+def parse_student(fields): #Check student number, name and marks before creating student record
     if len(fields) != 6:
         raise ValueError("A record needs a student number, name and four marks.")
     number = checked_integer(fields[0], "Student number", 1000, 9999)
@@ -95,12 +95,12 @@ def load_students(path):
                 student = parse_student(row)
             except ValueError as error:
                 raise ValueError(f"Line {reader.line_num + 1}: {error}") from error
-            if student.number in numbers:
+            if student.number in numbers: # Reject duplicate student numers so each record has unique ID
                 raise ValueError(f"Student number {student.number} occurs more than once.")
             numbers.add(student.number)
             students.append(student)
 
-    if len(students) != count:
+    if len(students) != count: # Check that the number on first line matches the number of records loaded
         raise ValueError(f"The file lists {count} students but contains {len(students)} records.")
     return students
 
@@ -109,7 +109,7 @@ def save_students(path, students):
     """Replace the marks file only after writing the whole updated class."""
     temporary = None
     try:
-        with NamedTemporaryFile(
+        with NamedTemporaryFile( #Write updated count and records to temporary file before replacing original
             mode="w", encoding="utf-8", newline="", dir=path.parent,
             prefix=".marks-", suffix=".tmp", delete=False,
         ) as marks_file:
@@ -237,7 +237,7 @@ class StudentManager:
             state="readonly", style="Marks.TCombobox", width=13, font=("Segoe UI", 10),
         )
         sort_menu.pack(side="right")
-        sort_menu.bind("<<ComboboxSelected>>", lambda event: self.show_all())
+        sort_menu.bind("<<ComboboxSelected>>", lambda event: self.show_all()) #Refresh table when user changes sort order
         tk.Label(
             toolbar, text="Sort by score", bg=BACKGROUND, fg=MUTED, font=("Segoe UI", 10),
         ).pack(side="right", padx=(0, 8))
@@ -268,7 +268,7 @@ class StudentManager:
         self.table.pack(side="left", fill="both", expand=True)
 
     def show_records(self, students, title):
-        self.table.delete(*self.table.get_children())
+        self.table.delete(*self.table.get_children()) #Clear old rows before displaying selected view
         for index, student in enumerate(students):
             self.table.insert(
                 "", "end", iid=str(student.number),
@@ -282,7 +282,7 @@ class StudentManager:
         self.view_title.set(title)
         count = len(self.students)
         if count:
-            average = sum(student.percentage for student in self.students) / count
+            average = sum(student.percentage for student in self.students) / count #Calculates average for the whole class even in individual view
             noun = "student" if count == 1 else "students"
             self.summary.set(f"{count} {noun}  ·  Class average {average:.2f}%")
             self.status.set("Select a row to view, edit, or delete a student.")
@@ -294,7 +294,7 @@ class StudentManager:
         order = self.sort_order.get()
         students = self.students
         if order != "File order":
-            students = sorted(students, key=lambda student: student.total, reverse=(order == "High to low"))
+            students = sorted(students, key=lambda student: student.total, reverse=(order == "High to low")) # Sort copy by total marks so original file order stays available
         self.show_records(students, "All student records")
 
     def selected_student(self):
@@ -303,7 +303,7 @@ class StudentManager:
             self.status.set("Select a student row first.")
             return None
 
-        number = int(selection[0])
+        number = int(selection[0]) #Use selected row's student number to find full record
         return next(student for student in self.students if student.number == number)
 
     def show_student(self):
@@ -320,7 +320,7 @@ class StudentManager:
 
     def commit_records(self, updated, parent):
         try:
-            if load_students(self.path) != self.students:
+            if load_students(self.path) != self.students: #Check for changes made outside app before saving
                 messagebox.showwarning(
                     "Marks file changed",
                     "Reopen Student Manager to load the latest marks before saving.",
@@ -344,7 +344,7 @@ class StudentManager:
         student = self.selected_student()
         if student is None:
             return
-        if messagebox.askyesno(
+        if messagebox.askyesno( #Ask for confirmation before deleting selected student
             "Delete student",
             f"Delete {student.name} ({student.number}) from StudentMarks.txt?",
             parent=self.root,
@@ -402,7 +402,7 @@ class StudentManager:
                 error_text.set(str(error))
                 return
 
-            if student is None:
+            if student is None: # Add new record or replace existing record when editing
                 updated = [*self.students, record]
             else:
                 updated = [record if current is student else current for current in self.students]
@@ -427,7 +427,7 @@ def main():
     root = tk.Tk()
     root.withdraw()
     try:
-        students = load_students(MARKS_FILE)
+        students = load_students(MARKS_FILE) #Load marks before showing main window so file errors can be displayed first
     except (OSError, ValueError, csv.Error) as error:
         messagebox.showerror("Could not load StudentMarks.txt", str(error), parent=root)
         root.destroy()
