@@ -38,6 +38,10 @@ Independent study is a crucial element of university study and helps solidify an
 &nbsp;
 Please refer to Minerva for the full brief including marking criteria...
 
+# Exercise Guide
+
+&nbsp;
+
 # Exercise 1 - Maths Quiz
 
 Develop a GUI using Tkinter that presents the user with quiz of arithmetic problems. Each "play" of the quiz should be 10 questions. The user should initially be presented with a short menu of options to select a difficulty level. It could look something like this:
