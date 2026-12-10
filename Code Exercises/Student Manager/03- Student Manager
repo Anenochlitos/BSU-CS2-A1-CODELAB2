@@ -1,0 +1,442 @@
+"""View, sort and edit a class's marks in a Tkinter window."""
+
+import csv
+import tkinter as tk
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from tkinter import messagebox, ttk
+
+
+MARKS_FILE = Path(__file__).resolve().with_name("StudentMarks.txt")
+MAX_COURSEWORK = 20
+MAX_EXAM = 100
+MAX_TOTAL = 3 * MAX_COURSEWORK + MAX_EXAM
+
+BACKGROUND = "#101012"
+SURFACE = "#232125"
+TEXT = "#f0eae5"
+MUTED = "#bfb5b7"
+ACCENT = "#68272c"
+FOCUS = "#d9918e"
+
+
+@dataclass(frozen=True)
+class Student:
+    number: int
+    name: str
+    coursework: tuple[int, ...]
+    exam: int
+
+    @property
+    def coursework_total(self):
+        return sum(self.coursework)
+
+    @property
+    def total(self):
+        return self.coursework_total + self.exam
+
+    @property
+    def percentage(self):
+        return self.total / MAX_TOTAL * 100
+
+    @property
+    def grade(self):
+        percentage = self.percentage
+        for minimum, grade in ((70, "A"), (60, "B"), (50, "C"), (40, "D")):
+            if percentage >= minimum:
+                return grade
+        return "F"
+
+
+def checked_integer(text, label, minimum, maximum):
+    message = f"{label} must be a whole number from {minimum} to {maximum}."
+    try:
+        number = int(text)
+    except ValueError:
+        raise ValueError(message) from None
+    if not minimum <= number <= maximum:
+        raise ValueError(message)
+    return number
+
+
+def parse_student(fields):
+    if len(fields) != 6:
+        raise ValueError("A record needs a student number, name and four marks.")
+    number = checked_integer(fields[0], "Student number", 1000, 9999)
+    name = fields[1].strip()
+    if not name or "\n" in name or "\r" in name:
+        raise ValueError("Enter a student name on one line.")
+
+    coursework = tuple(
+        checked_integer(mark, f"Coursework {index}", 0, MAX_COURSEWORK)
+        for index, mark in enumerate(fields[2:5], start=1)
+    )
+    exam = checked_integer(fields[5], "Exam mark", 0, MAX_EXAM)
+    return Student(number, name, coursework, exam)
+
+
+def load_students(path):
+    students = []
+    numbers = set()
+    with path.open(encoding="utf-8-sig", newline="") as marks_file:
+        try:
+            count = int(marks_file.readline().strip())
+        except ValueError:
+            raise ValueError("The first line must give the number of students.") from None
+        if count < 0:
+            raise ValueError("The number of students cannot be negative.")
+
+        reader = csv.reader(marks_file, strict=True)
+        for row in reader:
+            if not row:
+                continue
+            try:
+                student = parse_student(row)
+            except ValueError as error:
+                raise ValueError(f"Line {reader.line_num + 1}: {error}") from error
+            if student.number in numbers:
+                raise ValueError(f"Student number {student.number} occurs more than once.")
+            numbers.add(student.number)
+            students.append(student)
+
+    if len(students) != count:
+        raise ValueError(f"The file lists {count} students but contains {len(students)} records.")
+    return students
+
+
+def save_students(path, students):
+    """Replace the marks file only after writing the whole updated class."""
+    temporary = None
+    try:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="", dir=path.parent,
+            prefix=".marks-", suffix=".tmp", delete=False,
+        ) as marks_file:
+            temporary = Path(marks_file.name)
+            writer = csv.writer(marks_file)
+            writer.writerow((len(students),))
+            for student in students:
+                writer.writerow((student.number, student.name, *student.coursework, student.exam))
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def make_button(parent, text, command, *, primary=False):
+    return tk.Button(
+        parent, text=text, command=command, font=("Segoe UI", 10),
+        bg=ACCENT if primary else SURFACE, fg=TEXT,
+        activebackground="#875057" if primary else "#373238",
+        activeforeground=TEXT, relief="flat", bd=0, padx=12, pady=5,
+        highlightthickness=1, highlightbackground="#443b42", highlightcolor=FOCUS,
+    )
+
+
+class StudentManager:
+    def __init__(self, root, path, students):
+        self.root = root
+        self.path = path
+        self.students = students
+        self.view_title = tk.StringVar(root)
+        self.summary = tk.StringVar(root)
+        self.status = tk.StringVar(root)
+        self.sort_order = tk.StringVar(root, value="File order")
+
+        root.title("Student Manager")
+        root.geometry("890x585")
+        root.minsize(820, 500)
+        root.configure(bg=BACKGROUND)
+        self.configure_table_style()
+
+        tk.Frame(root, height=3, bg=ACCENT).pack(fill="x")
+        body = tk.Frame(root, bg=BACKGROUND)
+        body.pack(fill="both", expand=True, padx=24, pady=(18, 16))
+        body.columnconfigure(0, weight=1)
+        body.rowconfigure(3, weight=1)
+        tk.Label(
+            body, text="Student Manager", font=("Georgia", 25, "bold"),
+            bg=BACKGROUND, fg=TEXT,
+        ).grid(row=0, column=0, sticky="w", pady=(0, 12))
+
+        self.build_toolbar(body)
+        tk.Label(
+            body, textvariable=self.view_title, font=("Segoe UI", 11, "bold"),
+            bg=BACKGROUND, fg=FOCUS,
+        ).grid(row=2, column=0, sticky="w", pady=(12, 5))
+        self.build_table(body)
+
+        tk.Label(
+            body, textvariable=self.summary, font=("Segoe UI", 11),
+            bg=BACKGROUND, fg=TEXT,
+        ).grid(row=4, column=0, sticky="w", pady=9)
+
+        actions = tk.Frame(body, bg=BACKGROUND)
+        actions.grid(row=5, column=0, sticky="ew")
+        make_button(actions, "Add Student", self.open_student_form, primary=True).pack(side="left")
+        make_button(actions, "Edit Student", self.edit_selected).pack(side="left", padx=(7, 0))
+        make_button(actions, "Delete Student", self.delete_selected).pack(side="left", padx=(7, 0))
+        tk.Label(
+            body, textvariable=self.status, anchor="w", font=("Segoe UI", 10),
+            bg=BACKGROUND, fg=MUTED,
+        ).grid(row=6, column=0, sticky="ew", pady=(7, 0))
+        self.show_all()
+
+    def configure_table_style(self):
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure(
+            "Marks.Treeview", background=SURFACE, fieldbackground=SURFACE,
+            foreground=TEXT, borderwidth=0, bordercolor="#443b42",
+            lightcolor="#443b42", darkcolor="#443b42",
+            rowheight=27, font=("Segoe UI", 11),
+        )
+        style.map("Marks.Treeview", background=[("selected", ACCENT)], foreground=[("selected", TEXT)])
+        style.configure(
+            "Marks.Treeview.Heading", background="#33262b", foreground=TEXT,
+            font=("Segoe UI", 10, "bold"), borderwidth=0, relief="flat",
+        )
+        style.map("Marks.Treeview.Heading", background=[("active", "#403036")])
+        style.configure(
+            "Marks.Vertical.TScrollbar", background="#393038", troughcolor=BACKGROUND,
+            borderwidth=0, arrowcolor=TEXT, bordercolor="#443b42",
+            lightcolor="#393038", darkcolor="#393038",
+        )
+        style.map(
+            "Marks.Vertical.TScrollbar",
+            background=[("disabled", SURFACE), ("pressed", ACCENT), ("active", "#554451")],
+        )
+        style.configure(
+            "Marks.TCombobox", fieldbackground=SURFACE, background=SURFACE,
+            foreground=TEXT, arrowcolor=TEXT, bordercolor="#443b42",
+            lightcolor="#443b42", darkcolor="#443b42", padding=4,
+        )
+        style.map(
+            "Marks.TCombobox", fieldbackground=[("readonly", SURFACE)],
+            foreground=[("readonly", TEXT)], selectbackground=[("readonly", ACCENT)],
+            selectforeground=[("readonly", TEXT)],
+        )
+        self.root.option_add("*TCombobox*Listbox.background", SURFACE)
+        self.root.option_add("*TCombobox*Listbox.foreground", TEXT)
+        self.root.option_add("*TCombobox*Listbox.selectBackground", ACCENT)
+
+    def build_toolbar(self, parent):
+        toolbar = tk.Frame(parent, bg=BACKGROUND)
+        toolbar.grid(row=1, column=0, sticky="ew")
+        for label, action in (
+            ("View All", self.show_all),
+            ("View Student", self.show_student),
+            ("Highest Score", lambda: self.show_extreme(max, "Highest overall score")),
+            ("Lowest Score", lambda: self.show_extreme(min, "Lowest overall score")),
+        ):
+            make_button(toolbar, label, action).pack(side="left", padx=(0, 6))
+
+        sort_menu = ttk.Combobox(
+            toolbar, textvariable=self.sort_order, values=("File order", "Low to high", "High to low"),
+            state="readonly", style="Marks.TCombobox", width=13, font=("Segoe UI", 10),
+        )
+        sort_menu.pack(side="right")
+        sort_menu.bind("<<ComboboxSelected>>", lambda event: self.show_all())
+        tk.Label(
+            toolbar, text="Sort by score", bg=BACKGROUND, fg=MUTED, font=("Segoe UI", 10),
+        ).pack(side="right", padx=(0, 8))
+
+    def build_table(self, parent):
+        table_area = tk.Frame(parent, bg=BACKGROUND)
+        table_area.grid(row=3, column=0, sticky="nsew")
+        columns = (
+            ("number", "Student No.", 104), ("name", "Name", 207),
+            ("coursework", "Coursework / 60", 132), ("exam", "Exam / 100", 101),
+            ("overall", "Overall", 94), ("grade", "Grade", 70),
+        )
+        self.table = ttk.Treeview(
+            table_area, columns=[key for key, _, _ in columns], show="headings",
+            selectmode="browse", style="Marks.Treeview",
+        )
+        for key, label, width in columns:
+            align = "w" if key == "name" else "center"
+            self.table.heading(key, text=label, anchor=align)
+            self.table.column(key, width=width, anchor=align, stretch=(key == "name"))
+        self.table.tag_configure("even", background="#19181b")
+        self.table.tag_configure("odd", background="#201d22")
+        scrollbar = ttk.Scrollbar(
+            table_area, orient="vertical", command=self.table.yview, style="Marks.Vertical.TScrollbar",
+        )
+        self.table.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        self.table.pack(side="left", fill="both", expand=True)
+
+    def show_records(self, students, title):
+        self.table.delete(*self.table.get_children())
+        for index, student in enumerate(students):
+            self.table.insert(
+                "", "end", iid=str(student.number),
+                values=(
+                    student.number, student.name, student.coursework_total, student.exam,
+                    f"{student.percentage:.2f}%", student.grade,
+                ),
+                tags=("even" if index % 2 == 0 else "odd",),
+            )
+
+        self.view_title.set(title)
+        count = len(self.students)
+        if count:
+            average = sum(student.percentage for student in self.students) / count
+            noun = "student" if count == 1 else "students"
+            self.summary.set(f"{count} {noun}  ·  Class average {average:.2f}%")
+            self.status.set("Select a row to view, edit, or delete a student.")
+        else:
+            self.summary.set("0 students  ·  Class average —")
+            self.status.set("No student records. Use Add Student to create one.")
+
+    def show_all(self):
+        order = self.sort_order.get()
+        students = self.students
+        if order != "File order":
+            students = sorted(students, key=lambda student: student.total, reverse=(order == "High to low"))
+        self.show_records(students, "All student records")
+
+    def selected_student(self):
+        selection = self.table.selection()
+        if not selection:
+            self.status.set("Select a student row first.")
+            return None
+
+        number = int(selection[0])
+        return next(student for student in self.students if student.number == number)
+
+    def show_student(self):
+        student = self.selected_student()
+        if student is not None:
+            self.show_records([student], "Individual student record")
+            self.table.selection_set(str(student.number))
+
+    def show_extreme(self, comparison, title):
+        if self.students:
+            score = comparison(student.total for student in self.students)
+            matching = [student for student in self.students if student.total == score]
+            self.show_records(matching, title)
+
+    def commit_records(self, updated, parent):
+        try:
+            if load_students(self.path) != self.students:
+                messagebox.showwarning(
+                    "Marks file changed",
+                    "Reopen Student Manager to load the latest marks before saving.",
+                    parent=parent,
+                )
+                return False
+            save_students(self.path, updated)
+        except (OSError, ValueError, csv.Error) as error:
+            messagebox.showerror("Could not save student records", str(error), parent=parent)
+            return False
+        self.students = updated
+        self.show_all()
+        return True
+
+    def edit_selected(self):
+        student = self.selected_student()
+        if student is not None:
+            self.open_student_form(student)
+
+    def delete_selected(self):
+        student = self.selected_student()
+        if student is None:
+            return
+        if messagebox.askyesno(
+            "Delete student",
+            f"Delete {student.name} ({student.number}) from StudentMarks.txt?",
+            parent=self.root,
+        ):
+            updated = [record for record in self.students if record.number != student.number]
+            if self.commit_records(updated, self.root):
+                self.status.set(f"Deleted {student.name}.")
+
+    def open_student_form(self, student=None):
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Add Student" if student is None else "Edit Student")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        dialog.configure(bg=BACKGROUND)
+
+        form = tk.Frame(dialog, bg=BACKGROUND, padx=18, pady=14)
+        form.pack(fill="both", expand=True)
+        labels = (
+            "Student number", "Name", "Coursework 1 (0–20)", "Coursework 2 (0–20)",
+            "Coursework 3 (0–20)", "Exam (0–100)",
+        )
+        values = ("",) * len(labels)
+        if student is not None:
+            values = (student.number, student.name, *student.coursework, student.exam)
+
+        entries = []
+        for index, (label, value) in enumerate(zip(labels, values)):
+            tk.Label(
+                form, text=label, bg=BACKGROUND, fg=TEXT, font=("Segoe UI", 10),
+            ).grid(row=index, column=0, sticky="w", padx=(0, 12), pady=4)
+            entry = tk.Entry(
+                form, width=25, font=("Segoe UI", 11), bg=SURFACE, fg=TEXT,
+                insertbackground=TEXT, relief="flat", bd=5,
+                highlightthickness=1, highlightbackground="#443b42", highlightcolor=FOCUS,
+            )
+            entry.insert(0, value)
+            entry.grid(row=index, column=1, sticky="ew", pady=4)
+            entries.append(entry)
+
+        error_text = tk.StringVar(dialog)
+        tk.Label(
+            form, textvariable=error_text, bg=BACKGROUND, fg=FOCUS,
+            anchor="w", justify="left", wraplength=375,
+        ).grid(row=6, column=0, columnspan=2, sticky="ew", pady=(8, 4))
+
+        def save_form(event=None):
+            try:
+                record = parse_student([entry.get() for entry in entries])
+                if any(
+                    current.number == record.number and current is not student
+                    for current in self.students
+                ):
+                    raise ValueError("That student number is already in use.")
+            except ValueError as error:
+                error_text.set(str(error))
+                return
+
+            if student is None:
+                updated = [*self.students, record]
+            else:
+                updated = [record if current is student else current for current in self.students]
+
+            if self.commit_records(updated, dialog):
+                dialog.destroy()
+                self.table.selection_set(str(record.number))
+                self.table.see(str(record.number))
+                self.status.set(f"Saved {record.name}.")
+
+        buttons = tk.Frame(form, bg=BACKGROUND)
+        buttons.grid(row=7, column=0, columnspan=2, sticky="e")
+        make_button(buttons, "Cancel", dialog.destroy).pack(side="left", padx=(0, 7))
+        make_button(buttons, "Save", save_form, primary=True).pack(side="left")
+        dialog.bind("<Return>", save_form)
+        dialog.bind("<Escape>", lambda event: dialog.destroy())
+        dialog.grab_set()
+        entries[0].focus_set()
+
+
+def main():
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        students = load_students(MARKS_FILE)
+    except (OSError, ValueError, csv.Error) as error:
+        messagebox.showerror("Could not load StudentMarks.txt", str(error), parent=root)
+        root.destroy()
+        return
+
+    StudentManager(root, MARKS_FILE, students)
+    root.deiconify()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
